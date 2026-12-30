@@ -9,7 +9,7 @@
 
     Companion script for the blog post:
     "The quiet licensing drift nobody notices until it matters"
-    https://shankuehn.io
+    https://wrongroadsworthtaking.com
 
 .PARAMETER Mode
     Required. Specifies the source of target computers.

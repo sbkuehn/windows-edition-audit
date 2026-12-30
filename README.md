@@ -2,7 +2,7 @@
 
 **Author:** Shannon Eldridge-Kuehn  
 **Date:** 2026-05-25  
-**Blog:** [shankuehn.io](https://shankuehn.io)
+**Blog:** [wrongroadsworthtaking.com](https://wrongroadsworthtaking.com)
 
 Companion script for the post: *The quiet licensing drift nobody notices until it matters*
 
