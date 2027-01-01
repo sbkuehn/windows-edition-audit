@@ -1,11 +1,13 @@
 <#
 .SYNOPSIS
-    Audits Windows edition across an environment to identify devices not running Windows 11 Enterprise.
+    Audits Windows edition across servers and desktops, and flags desktops not running Enterprise.
 
 .DESCRIPTION
     Queries Windows devices via CIM to return OS edition, version, and build number.
     Supports two input modes: a flat text file of computer names, or a live Active Directory query.
     Results are exported to CSV and displayed in the console.
+    Servers and desktops are summarized separately, so a server running Standard or
+    Datacenter is never counted as a desktop that is missing Enterprise.
 
     Companion script for the blog post:
     "The quiet licensing drift nobody notices until it matters"
@@ -92,7 +94,7 @@ Write-Host "Windows Edition Audit" -ForegroundColor Cyan
 Write-Host "Author: Shannon Eldridge-Kuehn | Date: 2026-05-25" -ForegroundColor DarkGray
 Write-Host "Mode: $Mode`n" -ForegroundColor DarkGray
 
-$computers = Get-TargetComputers -Mode $Mode -ComputerListPath $ComputerListPath -ADNameFilter $ADNameFilter
+$computers = @(Get-TargetComputers -Mode $Mode -ComputerListPath $ComputerListPath -ADNameFilter $ADNameFilter)
 
 Write-Host "Found $($computers.Count) target computer(s). Querying..." -ForegroundColor Yellow
 
@@ -102,6 +104,8 @@ $results = foreach ($computer in $computers) {
 
         [pscustomobject]@{
             ComputerName = $computer
+            # Goes by name, because Windows 11 multi-session reports a server ProductType
+            DeviceType   = if ($os.Caption -like "*Server*") { "Server" } else { "Desktop" }
             OSName       = $os.Caption
             Version      = $os.Version
             BuildNumber  = $os.BuildNumber
@@ -114,6 +118,7 @@ $results = foreach ($computer in $computers) {
 
         [pscustomobject]@{
             ComputerName = $computer
+            DeviceType   = "Unknown"
             OSName       = "Unreachable or access denied"
             Version      = $null
             BuildNumber  = $null
@@ -129,11 +134,22 @@ Write-Host "`nResults exported to: $OutputPath`n" -ForegroundColor Green
 
 $results | Format-Table -AutoSize
 
-$enterpriseCount = ($results | Where-Object { $_.OSName -like "*Enterprise*" }).Count
-$totalReachable  = ($results | Where-Object { $_.Reachable -eq $true }).Count
+# @() keeps the counts right when only one machine matches
+$reachable     = @($results   | Where-Object { $_.Reachable })
+$desktops      = @($reachable | Where-Object { $_.DeviceType -eq "Desktop" })
+$servers       = @($reachable | Where-Object { $_.DeviceType -eq "Server" })
+$enterprise    = @($desktops  | Where-Object { $_.OSName -like "*Enterprise*" })
+$notEnterprise = $desktops.Count - $enterprise.Count
 
 Write-Host "Summary" -ForegroundColor Cyan
 Write-Host "  Total targets:          $($computers.Count)"
-Write-Host "  Reachable:              $totalReachable"
-Write-Host "  Running Enterprise:     $enterpriseCount"
-Write-Host "  Not Enterprise:         $($totalReachable - $enterpriseCount)" -ForegroundColor $(if (($totalReachable - $enterpriseCount) -gt 0) { "Yellow" } else { "Green" })
+Write-Host "  Reachable:              $($reachable.Count)"
+
+Write-Host "`nDesktops: $($desktops.Count)" -ForegroundColor Cyan
+Write-Host "  Running Enterprise:     $($enterprise.Count)"
+Write-Host "  Not Enterprise:         $notEnterprise" -ForegroundColor $(if ($notEnterprise -gt 0) { "Yellow" } else { "Green" })
+
+Write-Host "`nServers: $($servers.Count)" -ForegroundColor Cyan
+$servers | Group-Object OSName | Sort-Object Name | ForEach-Object {
+    Write-Host "  $($_.Name): $($_.Count)"
+}
