@@ -12,7 +12,7 @@ Companion script for the post: *The quiet licensing drift nobody notices until i
 
 Windows 11 Enterprise is no longer something you install once and confirm once. It is a state that depends on user licensing, device join, and management alignment, and those conditions can drift apart quietly over time.
 
-This script queries your Windows devices via CIM to return the OS edition, version, and build number for each machine. It supports two input modes so it fits however your environment is set up: a flat text file of computer names, or a live query against Active Directory. Results are written to CSV and summarized in the console so you immediately see where Enterprise is and is not showing up.
+This script queries your Windows devices via CIM to return the OS edition, version, and build number for each machine. It supports two input modes so it fits however your environment is set up: a flat text file of computer names, or a live query against Active Directory. Results are written to CSV and summarized in the console so you immediately see where Enterprise is and is not showing up on desktops. Servers get their own count by edition, since Standard and Datacenter are perfectly normal there.
 
 ---
 
@@ -78,19 +78,28 @@ Useful if you want to scope to a specific OU-aligned name pattern:
 Windows Edition Audit
 Mode: AD
 
-Found 42 target computer(s). Querying...
+Found 6 target computer(s). Querying...
 
-ComputerName     OSName                          Version       BuildNumber  Reachable
-------------     ------                          -------       -----------  ---------
-DESKTOP-001      Windows 11 Enterprise           10.0.22631    22631        True
-DESKTOP-002      Windows 11 Pro                  10.0.22631    22631        True
-DESKTOP-003      Unreachable or access denied                               False
+ComputerName DeviceType OSName                                   Version    BuildNumber SourceMode Reachable
+------------ ---------- ------                                   -------    ----------- ---------- ---------
+DESKTOP-001  Desktop    Microsoft Windows 11 Enterprise          10.0.22631 22631       AD              True
+DESKTOP-002  Desktop    Microsoft Windows 11 Pro                 10.0.22631 22631       AD              True
+DESKTOP-003  Unknown    Unreachable or access denied                                    AD             False
+SERVER-001   Server     Microsoft Windows Server 2022 Standard   10.0.20348 20348       AD              True
+SERVER-002   Server     Microsoft Windows Server 2022 Standard   10.0.20348 20348       AD              True
+SERVER-003   Server     Microsoft Windows Server 2022 Datacenter 10.0.20348 20348       AD              True
 
 Summary
-  Total targets:          42
-  Reachable:              40
-  Running Enterprise:     37
-  Not Enterprise:         3
+  Total targets:          6
+  Reachable:              5
+
+Desktops: 2
+  Running Enterprise:     1
+  Not Enterprise:         1
+
+Servers: 3
+  Microsoft Windows Server 2022 Datacenter: 1
+  Microsoft Windows Server 2022 Standard: 2
 ```
 
 ### CSV columns
@@ -98,6 +107,7 @@ Summary
 | Column | Description |
 |---|---|
 | `ComputerName` | Name of the queried machine |
+| `DeviceType` | Desktop, Server (domain controllers included), or Unknown if the machine did not respond |
 | `OSName` | Full OS caption as reported by the device |
 | `Version` | Windows version string |
 | `BuildNumber` | Windows build number |
@@ -114,6 +124,9 @@ When you run this against your environment, you are looking for a few things:
 
 **Devices showing Windows 11 Pro instead of Enterprise**  
 These machines may have incomplete licensing assignment, a broken Entra ID join, or they were never enrolled in Intune. Each of these has a different fix.
+
+**Servers on an edition you didn't expect**  
+The server list is grouped by edition, so compare those counts to the licenses you own.
 
 **Devices showing older Windows versions entirely**  
 These are candidates for your Windows 10 end-of-support cleanup. Windows 10 reached end of support on October 14, 2025.
